@@ -1,6 +1,6 @@
 
 /* =====================================
-   SHADHOW AI - CHAT + FILE READER
+   SHADHOW AI - CHAT + PDF + TXT READER
 ===================================== */
 
 const chatArea = document.getElementById("chatArea");
@@ -12,6 +12,8 @@ const sendBtn = document.getElementById("sendBtn");
 
 let conversation = [];
 let activeDocument = null;
+
+const MAX_TEXT_LENGTH = 100000;
 
 /* CREATE MESSAGE */
 function addMessage(message, sender) {
@@ -98,7 +100,6 @@ async function sendMessage(message) {
 
     } catch (error) {
         console.error("SHADHOW connection error:", error);
-
         loadingMessage.textContent =
             "Sorry! I couldn't connect to my AI brain. Please try again.";
 
@@ -110,19 +111,74 @@ async function sendMessage(message) {
 }
 
 /* =====================================
+   PDF TEXT EXTRACTION USING PDF.JS
+===================================== */
+
+async function extractPdfText(file) {
+    const pdfjsLib = await import(
+        "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs"
+    );
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs";
+
+    const buffer = await file.arrayBuffer();
+
+    const pdf = await pdfjsLib.getDocument({
+        data: new Uint8Array(buffer)
+    }).promise;
+
+    let extractedText = "";
+
+    try {
+        for (let pageNumber = 1;
+             pageNumber <= pdf.numPages;
+             pageNumber++) {
+
+            if (extractedText.length >= MAX_TEXT_LENGTH) break;
+
+            const page = await pdf.getPage(pageNumber);
+            const content = await page.getTextContent();
+
+            const pageText = content.items
+                .map(item => item.str || "")
+                .join(" ");
+
+            extractedText +=
+                "\n\nPAGE " + pageNumber + "\n" + pageText;
+        }
+    } finally {
+        await pdf.destroy();
+    }
+
+    if (!extractedText.trim()) {
+        throw new Error(
+            "No readable text found. This may be a scanned PDF."
+        );
+    }
+
+    return {
+        text: extractedText.slice(0, MAX_TEXT_LENGTH),
+        pages: pdf.numPages
+    };
+}
+
+/* =====================================
    FILE UPLOAD SYSTEM
 ===================================== */
 
 const uploadButton = document.createElement("button");
 uploadButton.type = "button";
 uploadButton.textContent = "📎 Upload file";
+
 uploadButton.style.cssText =
-    "padding:10px 14px;border-radius:10px;border:1px solid #00cfff;" +
-    "background:#071a2c;color:#00d9ff;cursor:pointer;margin:5px;";
+    "padding:10px 14px;border-radius:10px;" +
+    "border:1px solid #00cfff;background:#071a2c;" +
+    "color:#00d9ff;cursor:pointer;margin:5px;";
 
 const fileInput = document.createElement("input");
 fileInput.type = "file";
-fileInput.accept = ".txt,.md,text/plain,text/markdown";
+fileInput.accept = ".txt,.md,.pdf";
 fileInput.style.display = "none";
 
 const uploadArea =
@@ -142,14 +198,14 @@ fileInput.addEventListener("change", async function() {
 
     const extension = file.name.split(".").pop().toLowerCase();
 
-    if (!["txt", "md"].includes(extension)) {
-        alert("Currently supported: TXT and Markdown (.md) files.");
+    if (!["txt", "md", "pdf"].includes(extension)) {
+        alert("Please upload a PDF, TXT or Markdown file.");
         this.value = "";
         return;
     }
 
-    if (file.size > 100000) {
-        alert("File is too large. Please choose a file under 100 KB.");
+    if (file.size > 4 * 1024 * 1024) {
+        alert("Please choose a file smaller than 4 MB.");
         this.value = "";
         return;
     }
@@ -165,14 +221,22 @@ fileInput.addEventListener("change", async function() {
     uploadButton.disabled = true;
 
     try {
-        const content = await file.text();
+        let content = "";
+        let pageInfo = "";
+
+        if (extension === "pdf") {
+            const result = await extractPdfText(file);
+            content = result.text;
+            pageInfo = "\nPages detected: " + result.pages;
+
+        } else {
+            content = await file.text();
+            content = content.slice(0, MAX_TEXT_LENGTH);
+        }
 
         if (!content.trim()) {
             throw new Error("This file appears to be empty.");
         }
-
-        const fileType =
-            extension === "md" ? "text/markdown" : "text/plain";
 
         const response = await fetch(
             "/.netlify/functions/read-file",
@@ -183,7 +247,7 @@ fileInput.addEventListener("change", async function() {
                 },
                 body: JSON.stringify({
                     fileName: file.name,
-                    fileType: fileType,
+                    fileType: "text/plain",
                     content: content
                 })
             }
@@ -197,11 +261,12 @@ fileInput.addEventListener("change", async function() {
 
         activeDocument = {
             fileName: file.name,
-            content: content.slice(0, 10000)
+            content: content
         };
 
         loadingMessage.textContent =
             "✅ Document loaded: " + file.name +
+            pageInfo +
             "\n\n" + data.reply +
             "\n\nYou can now ask me questions about this document.";
 
@@ -215,6 +280,7 @@ fileInput.addEventListener("change", async function() {
 
     } catch (error) {
         console.error("File upload error:", error);
+
         loadingMessage.textContent =
             "❌ I couldn't read this file: " + error.message;
 
@@ -262,6 +328,7 @@ newChatBtn.addEventListener("click", function() {
     chatArea.innerHTML = "";
     conversation = [];
     activeDocument = null;
+
     uploadButton.textContent = "📎 Upload file";
 
     chatArea.innerHTML = `
@@ -317,8 +384,7 @@ if (SpeechRecognition) {
     });
 
     recognition.onresult = function(event) {
-        const transcript = event.results[0][0].transcript;
-        userInput.value = transcript;
+        userInput.value = event.results[0][0].transcript;
         userInput.focus();
         voiceBtn.textContent = "🎙";
     };
@@ -339,4 +405,4 @@ if (SpeechRecognition) {
 }
 
 /* INITIALIZATION */
-console.log("SHADHOW AI chat and file reader initialized.");
+console.log("SHADHOW AI chat, PDF and TXT reader initialized.");
