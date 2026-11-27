@@ -1,6 +1,6 @@
 
 /* =====================================
-   SHADHOW AI - CONNECTED JAVASCRIPT
+   SHADHOW AI - CHAT + FILE READER
 ===================================== */
 
 const chatArea = document.getElementById("chatArea");
@@ -11,12 +11,12 @@ const voiceBtn = document.getElementById("voiceBtn");
 const sendBtn = document.getElementById("sendBtn");
 
 let conversation = [];
+let activeDocument = null;
 
 /* CREATE MESSAGE */
 function addMessage(message, sender) {
     const element = document.createElement("div");
     element.classList.add("message");
-
     element.classList.add(
         sender === "user" ? "user-message" : "ai-message"
     );
@@ -41,7 +41,6 @@ async function sendMessage(message) {
     if (!cleanMessage || sendBtn.disabled) return;
 
     removeWelcomeScreen();
-
     addMessage(cleanMessage, "user");
 
     conversation.push({
@@ -59,13 +58,23 @@ async function sendMessage(message) {
     );
 
     try {
+        let contextualMessage = cleanMessage;
+
+        if (activeDocument) {
+            contextualMessage +=
+                "\n\nUse this uploaded document to answer my question. " +
+                "If the answer is not in the document, say so honestly.\n\n" +
+                "DOCUMENT: " + activeDocument.fileName +
+                "\nCONTENT:\n" + activeDocument.content;
+        }
+
         const response = await fetch("/.netlify/functions/chat", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                message: cleanMessage,
+                message: contextualMessage,
                 history: conversation.slice(0, -1)
             })
         });
@@ -99,6 +108,122 @@ async function sendMessage(message) {
         chatArea.scrollTop = chatArea.scrollHeight;
     }
 }
+
+/* =====================================
+   FILE UPLOAD SYSTEM
+===================================== */
+
+const uploadButton = document.createElement("button");
+uploadButton.type = "button";
+uploadButton.textContent = "📎 Upload file";
+uploadButton.style.cssText =
+    "padding:10px 14px;border-radius:10px;border:1px solid #00cfff;" +
+    "background:#071a2c;color:#00d9ff;cursor:pointer;margin:5px;";
+
+const fileInput = document.createElement("input");
+fileInput.type = "file";
+fileInput.accept = ".txt,.md,text/plain,text/markdown";
+fileInput.style.display = "none";
+
+const uploadArea =
+    document.querySelector(".input-actions") || chatForm;
+
+uploadArea.prepend(uploadButton);
+uploadArea.appendChild(fileInput);
+
+uploadButton.addEventListener("click", function() {
+    fileInput.click();
+});
+
+fileInput.addEventListener("change", async function() {
+    const file = this.files[0];
+
+    if (!file) return;
+
+    const extension = file.name.split(".").pop().toLowerCase();
+
+    if (!["txt", "md"].includes(extension)) {
+        alert("Currently supported: TXT and Markdown (.md) files.");
+        this.value = "";
+        return;
+    }
+
+    if (file.size > 100000) {
+        alert("File is too large. Please choose a file under 100 KB.");
+        this.value = "";
+        return;
+    }
+
+    removeWelcomeScreen();
+    addMessage("📎 Uploading: " + file.name, "user");
+
+    const loadingMessage = addMessage(
+        "SHADHOW is reading your document... 📖",
+        "ai"
+    );
+
+    uploadButton.disabled = true;
+
+    try {
+        const content = await file.text();
+
+        if (!content.trim()) {
+            throw new Error("This file appears to be empty.");
+        }
+
+        const fileType =
+            extension === "md" ? "text/markdown" : "text/plain";
+
+        const response = await fetch(
+            "/.netlify/functions/read-file",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    fileName: file.name,
+                    fileType: fileType,
+                    content: content
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "File reading failed.");
+        }
+
+        activeDocument = {
+            fileName: file.name,
+            content: content.slice(0, 10000)
+        };
+
+        loadingMessage.textContent =
+            "✅ Document loaded: " + file.name +
+            "\n\n" + data.reply +
+            "\n\nYou can now ask me questions about this document.";
+
+        conversation.push({
+            role: "assistant",
+            content: "I have read " + file.name +
+                ". Its summary is: " + data.reply
+        });
+
+        uploadButton.textContent = "📎 " + file.name;
+
+    } catch (error) {
+        console.error("File upload error:", error);
+        loadingMessage.textContent =
+            "❌ I couldn't read this file: " + error.message;
+
+    } finally {
+        uploadButton.disabled = false;
+        fileInput.value = "";
+        chatArea.scrollTop = chatArea.scrollHeight;
+    }
+});
 
 /* FORM SUBMISSION */
 chatForm.addEventListener("submit", function(event) {
@@ -136,6 +261,8 @@ attachSuggestionEvents();
 newChatBtn.addEventListener("click", function() {
     chatArea.innerHTML = "";
     conversation = [];
+    activeDocument = null;
+    uploadButton.textContent = "📎 Upload file";
 
     chatArea.innerHTML = `
         <div class="welcome-screen" id="welcomeScreen">
@@ -191,7 +318,6 @@ if (SpeechRecognition) {
 
     recognition.onresult = function(event) {
         const transcript = event.results[0][0].transcript;
-
         userInput.value = transcript;
         userInput.focus();
         voiceBtn.textContent = "🎙";
@@ -213,4 +339,4 @@ if (SpeechRecognition) {
 }
 
 /* INITIALIZATION */
-console.log("SHADHOW AI connected interface initialized.");
+console.log("SHADHOW AI chat and file reader initialized.");
