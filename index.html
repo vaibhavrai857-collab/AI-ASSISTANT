@@ -1,0 +1,157 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHADHOW AI - Personal Assistant</title>
+    <meta name="description" content="Meet SHADHOW, your personal AI assistant.">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="app-container">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="logo">
+                <div class="logo-icon">S</div>
+                <h2>SHADHOW<span> AI</span></h2>
+            </div>
+
+            <button class="new-chat-btn" id="newChatBtn">
+                + New Conversation
+            </button>
+
+            <div class="sidebar-section">
+                <p class="section-title">YOUR ASSISTANT</p>
+
+                <div class="sidebar-item active">
+                    <span>✦</span> AI Chat
+                </div>
+
+                <div class="sidebar-item">
+                    <span>◷</span> Chat History
+                </div>
+
+                <div class="sidebar-item">
+                    <span>◉</span> Voice Assistant
+                </div>
+
+                <div class="sidebar-item">
+                    <span>⚙</span> Settings
+                </div>
+            </div>
+
+            <div class="profile">
+                <div class="profile-avatar">V</div>
+                <div>
+                    <h4>My Assistant</h4>
+                    <p>Personal Workspace</p>
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+
+            <header class="topbar">
+                <div>
+                    <h3>SHADHOW AI</h3>
+                    <p>Your intelligent personal companion</p>
+                </div>
+
+                <div class="status">
+                    <span class="status-dot"></span>
+                    Ready to assist
+                </div>
+            </header>
+
+            <!-- CHAT AREA -->
+            <section class="chat-area" id="chatArea">
+
+                <div class="welcome-screen" id="welcomeScreen">
+
+                    <div class="assistant-orb">
+                        <div class="orb-inner">S</div>
+                    </div>
+
+                    <h1>Hello, I'm <span>SHADHOW.</span></h1>
+
+                    <p>
+                        Your personal AI assistant.
+                        What can I help you with today?
+                    </p>
+
+                    <div class="suggestions">
+
+                        <button class="suggestion"
+                            data-prompt="Explain artificial intelligence">
+                            ✦ Explain something
+                        </button>
+
+                        <button class="suggestion"
+                            data-prompt="Help me write some code">
+                            &lt;/&gt; Write code
+                        </button>
+
+                        <button class="suggestion"
+                            data-prompt="Help me plan my day">
+                            ◷ Plan my day
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+            <!-- MESSAGE INPUT -->
+            <div class="input-container">
+
+                <form id="chatForm">
+
+                    <textarea
+                        id="userInput"
+                        placeholder="Message SHADHOW..."
+                        rows="1"
+                        required
+                    ></textarea>
+
+                    <div class="input-actions">
+
+                        <div class="input-tools">
+                            <button type="button"
+                                id="voiceBtn"
+                                title="Voice input">
+                                🎙
+                            </button>
+
+                            <span>English · Hindi · Bhojpuri</span>
+                        </div>
+
+                        <button type="submit" id="sendBtn">
+                            ↑
+                        </button>
+
+                    </div>
+
+                </form>
+
+                <p class="disclaimer">
+                    SHADHOW AI can make mistakes. Verify important information.
+                </p>
+
+            </div>
+
+        </main>
+
+    </div>
+
+    <script src="script.js"></script>
+
+</body>
+</html>
